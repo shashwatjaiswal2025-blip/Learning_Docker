@@ -1,0 +1,58 @@
+services:
+  # 1. Reverse Proxy (The Front Door)
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+
+  api:
+    build:
+      context: ./api
+      dockerfile: DockerFile
+    container_name: api_server
+    environment:
+      - REDIS_HOST=redis
+      - MINIO_ENDPOINT=http://minio:9000
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD}
+    depends_on:
+      - redis
+      - minio
+
+  redis:
+    image: redis:alpine
+    container_name: redis
+
+  worker:
+    build:
+      context: ./worker
+      dockerfile: DockerFile
+    container_name: worker
+    environment:
+      - REDIS_HOST=redis
+      - MINIO_ENDPOINT=http://minio:9000
+      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER}
+      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD}
+    depends_on:
+      - redis
+      - minio
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+volumes:
+  minio_data:

@@ -1,0 +1,61 @@
+import io
+import json
+import boto3
+import redis
+import os
+from PIL import Image, ImageOps
+from dotenv import load_dotenv
+
+load_dotenv()
+
+s3 = boto3.client(
+    "s3",
+    endpoint_url=os.environ.get("MINIO_ENDPOINT"),
+    aws_access_key_id=os.environ.get("AWS_ACCESS_KEY_ID"),
+    aws_secret_access_key=os.environ.get("AWS_SECRET_ACCESS_KEY"),
+)
+
+redis_client = redis.StrictRedis(
+    host=os.environ.get("REDIS_HOST"), port=os.environ.get("REDIS_PORT"), db=0,decode_responses=True)
+
+
+BUCKET_NAME = "images"
+
+def process_image(job_id:str,object_key:str):
+    print("Processing:" \
+            "Jobid:",job_id,"Object Key:",object_key)
+    raw_buffer = io.BytesIO()
+    s3.download_fileobj(BUCKET_NAME, object_key, raw_buffer)
+    raw_buffer.seek(0)
+
+    with Image.open(raw_buffer) as img:
+        img=img.convert("RGB")
+        img.thumbnail((800,800))
+        img= ImageOps.grayscale(img)
+
+        processed_buffer=io.BytesIO()
+        processed_buffer.seek(0)
+
+        processed_key=f"processed/{job_id}.jpg"
+        img.save(processed_buffer,format="JPEG",quality = 85)
+        s3.upload_fileobj(processed_buffer, BUCKET_NAME, processed_key,ExtraArgs={"ContentType":"image/jpeg"})
+
+def run_worker():
+    print("Worker active")
+    while True:
+
+        result = redis_client.brpop("image_jobs",timeout=5)
+
+        if result is None:
+            continue
+
+        _,raw_load=result
+        job = json.loads(raw_load)
+
+        try:
+            process_image(job["job_id"],job["object_key"])
+        except Exception as e:
+            print(f"[{job.get('job_id')}] FAILED: {e}")
+
+if __name__ == "__main__":
+    run_worker()
