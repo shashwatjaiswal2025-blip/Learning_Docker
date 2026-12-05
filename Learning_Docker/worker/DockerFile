@@ -4,7 +4,7 @@ FROM python:3.12-slim
 WORKDIR /app
 
 # Pillow needs no extra system libraries on modern slim images
-RUN pip install --no-cache-dir boto3 redis pillow
+RUN pip install --no-cache-dir boto3 redis pillow python-dotenv
 
 # Copy the code
 COPY worker.py .

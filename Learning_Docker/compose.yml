@@ -1,5 +1,4 @@
 services:
-  # 1. Reverse Proxy (The Front Door)
   nginx:
     image: nginx:alpine
     container_name: nginx
@@ -15,11 +14,14 @@ services:
       context: ./api
       dockerfile: DockerFile
     container_name: api_server
+    volumes:
+      - ./api:/app
     environment:
-      - REDIS_HOST=redis
-      - MINIO_ENDPOINT=http://minio:9000
-      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER}
-      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      MINIO_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
     depends_on:
       - redis
       - minio
@@ -33,11 +35,14 @@ services:
       context: ./worker
       dockerfile: DockerFile
     container_name: worker
+    volumes:
+      - ./worker:/app
     environment:
-      - REDIS_HOST=redis
-      - MINIO_ENDPOINT=http://minio:9000
-      - AWS_ACCESS_KEY_ID=${MINIO_ROOT_USER}
-      - AWS_SECRET_ACCESS_KEY=${MINIO_ROOT_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      MINIO_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
     depends_on:
       - redis
       - minio

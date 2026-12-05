@@ -10,13 +10,17 @@ load_dotenv()
 
 s3 = boto3.client(
     "s3",
-    endpoint_url=os.environ.get("MINIO_ENDPOINT"),
+    endpoint_url=os.environ["MINIO_URL"],
     aws_access_key_id=os.environ.get("AWS_ACCESS_KEY_ID"),
     aws_secret_access_key=os.environ.get("AWS_SECRET_ACCESS_KEY"),
 )
 
 redis_client = redis.StrictRedis(
-    host=os.environ.get("REDIS_HOST"), port=os.environ.get("REDIS_PORT"), db=0,decode_responses=True)
+    host=os.environ.get("REDIS_HOST"),
+    port=int(os.environ.get("REDIS_PORT", 6379)),
+    db=0,
+    decode_responses=True,
+)
 
 
 BUCKET_NAME = "images"
