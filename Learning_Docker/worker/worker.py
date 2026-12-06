@@ -38,10 +38,11 @@ def process_image(job_id:str,object_key:str):
         img= ImageOps.grayscale(img)
 
         processed_buffer=io.BytesIO()
-        processed_buffer.seek(0)
+        
 
         processed_key=f"processed/{job_id}.jpg"
         img.save(processed_buffer,format="JPEG",quality = 85)
+        processed_buffer.seek(0)
         s3.upload_fileobj(processed_buffer, BUCKET_NAME, processed_key,ExtraArgs={"ContentType":"image/jpeg"})
         redis_client.set(f"status:{job_id}","completed",ex=3600)
 
