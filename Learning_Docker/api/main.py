@@ -57,7 +57,7 @@ def get_processed_image(job_id:str):
         image = s3.head_object(Bucket=BUCKET_NAME, Key=processed_key)
     except s3.exceptions.ClientError as e:
         code = e.response['Error']['Code']
-        if code == 'NoSuchKey':
+        if code == 'NoSuchKey'or code == '404':
             job_status = redis_client.get(f"status:{job_id}")
             if job_status in ["queued","processing"]:
                 raise HTTPException(status_code=status.HTTP_202_ACCEPTED, detail="Image is still being processed.")
