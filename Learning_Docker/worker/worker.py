@@ -43,6 +43,7 @@ def process_image(job_id:str,object_key:str):
         processed_key=f"processed/{job_id}.jpg"
         img.save(processed_buffer,format="JPEG",quality = 85)
         s3.upload_fileobj(processed_buffer, BUCKET_NAME, processed_key,ExtraArgs={"ContentType":"image/jpeg"})
+        redis_client.set(f"status:{job_id}","completed",ex=3600)
 
 def run_worker():
     print("Worker active")
@@ -55,10 +56,12 @@ def run_worker():
 
         _,raw_load=result
         job = json.loads(raw_load)
-
+        redis_client.set(f"status:{job['job_id']}","processing",ex=3600)
+    
         try:
             process_image(job["job_id"],job["object_key"])
         except Exception as e:
+            redis_client.set(f"status:{job["job_id"]}","Failed",ex=3600)
             print(f"[{job.get('job_id')}] FAILED: {e}")
 
 if __name__ == "__main__":
