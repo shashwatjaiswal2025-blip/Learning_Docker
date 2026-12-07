@@ -1,12 +1,16 @@
 import json
+import logging
 import os
 import uuid
 import boto3
 import redis
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import FastAPI, File, HTTPException, UploadFile, status
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI()
 
@@ -53,20 +57,64 @@ def upload_image(file: UploadFile = File(...)):
 @app.get("/images/{job_id}")
 def get_processed_image(job_id:str):
     processed_key = f"processed/{job_id}.jpg"
-    try:
-        image = s3.head_object(Bucket=BUCKET_NAME, Key=processed_key)
-    except s3.exceptions.ClientError as e:
-        code = e.response['Error']['Code']
-        if code == 'NoSuchKey':
-            job_status = redis_client.get(f"status:{job_id}")
-            if job_status in ["queued","processing"]:
-                raise HTTPException(status_code=status.HTTP_202_ACCEPTED, detail="Image is still being processed.")
-            if job_status == "Failed":
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image processing failed")
 
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image not found.")
-            
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Error checking image status.")
+    try:
+        job_status = redis_client.get(f"status:{job_id}")
+    except redis.exceptions.RedisError as e:
+        logger.exception("Could not read processing status for job %s", job_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to check image status.",
+        ) from e
+
+    if job_status in ("queued", "processing"):
+        raise HTTPException(
+            status_code=status.HTTP_202_ACCEPTED,
+            detail="Image is still being processed.",
+        )
+    if isinstance(job_status, str) and job_status.lower() == "failed":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Image processing failed.",
+        )
+
+    try:
+        s3.head_object(Bucket=BUCKET_NAME, Key=processed_key)
+    except ClientError as e:
+        error = e.response.get("Error", {})
+        code = str(error.get("Code", ""))
+        http_status = e.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+        if code in ("NoSuchKey", "NoSuchObject", "404", "NotFound") or http_status == 404:
+            if job_status == "completed":
+                logger.error(
+                    "Job %s is marked completed but processed object %s is missing",
+                    job_id,
+                    processed_key,
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Processed image is missing.",
+                ) from e
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Image not found.",
+            ) from e
+
+        logger.exception(
+            "MinIO error checking processed image for job %s (code=%s)",
+            job_id,
+            code,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error checking image status.",
+        ) from e
+    except BotoCoreError as e:
+        logger.exception("MinIO is unavailable while checking job %s", job_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Image storage is unavailable.",
+        ) from e
 
     url = s3_public.generate_presigned_url(
         ClientMethod="get_object",

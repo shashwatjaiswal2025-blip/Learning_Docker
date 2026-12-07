@@ -3,6 +3,7 @@ import json
 import boto3
 import redis
 import os
+import time
 from PIL import Image, ImageOps
 from dotenv import load_dotenv
 
@@ -20,6 +21,7 @@ redis_client = redis.StrictRedis(
     port=int(os.environ.get("REDIS_PORT", 6379)),
     db=0,
     decode_responses=True,
+    socket_timeout=10,
 )
 
 
@@ -50,7 +52,15 @@ def run_worker():
     print("Worker active")
     while True:
 
-        result = redis_client.brpop("image_jobs",timeout=5)
+        try:
+            result = redis_client.brpop("image_jobs",timeout=5)
+        except (
+            redis.exceptions.TimeoutError,
+            redis.exceptions.ConnectionError,
+        ) as e:
+            print(f"Redis connection error while waiting for jobs; retrying: {e}")
+            time.sleep(1)
+            continue
 
         if result is None:
             continue

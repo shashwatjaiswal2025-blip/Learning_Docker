@@ -6,4 +6,4 @@ The `minio-init` service in `compose.yml` creates the `images` bucket automatica
 
 MinIO data, including the bucket, persists in the `minio_data` volume.
 
-Processed-image URLs are presigned through Nginx at `http://localhost:8080`. Compose publishes this port so the URLs returned by the API are reachable from the host.
+Processed-image URLs are presigned through Nginx at `http://localhost:8080`. Compose publishes this port so the URLs returned by the API are reachable from the host. If the client downloading the image runs in another container on the Compose network, set `MINIO_URL_PUBLIC=http://nginx:8080` in `.env` so the returned URL uses the container-reachable Nginx hostname.
