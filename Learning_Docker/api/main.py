@@ -3,6 +3,8 @@ import os
 import uuid
 import boto3
 import redis
+import logger
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import FastAPI, File, HTTPException, UploadFile, status
 from dotenv import load_dotenv
 
