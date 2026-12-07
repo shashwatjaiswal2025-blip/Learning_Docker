@@ -1,14 +1,16 @@
 import json
+import logging
 import os
 import uuid
 import boto3
 import redis
-import logging
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import FastAPI, File, HTTPException, UploadFile, status
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI()
 
