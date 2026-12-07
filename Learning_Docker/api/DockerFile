@@ -3,7 +3,7 @@ FROM python:3.12-slim
 WORKDIR /app
 
 # Install dependencies directly
-RUN pip install --no-cache-dir fastapi uvicorn python-multipart boto3 redis python-dotenv logger
+RUN pip install --no-cache-dir fastapi uvicorn python-multipart boto3 redis python-dotenv 
 
 # Copy the code
 COPY main.py .
